@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSA Frequency Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* Use Tailwind's sans-serif font family by default */
+  body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
+  /* Custom height for chart containers */
+  .chart-box { height: 250px; }
+  pre { white-space: pre-wrap; word-wrap: break-word; }
+</style>
+</head>
+<body class="bg-gray-100 p-4 md:p-8">
+
+<div class="max-w-7xl mx-auto">
+  
+  <header class="mb-6">
+    <h1 class="text-3xl font-bold text-gray-800">RSA Frequency Analysis</h1>
+  </header>
+
+  <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <div class="lg:col-span-1 space-y-6">
+      
+      <div class="bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">1. Key Parameters</h2>
+        <div class="space-y-4">
+          <div class="grid grid-cols-3 gap-4 items-center">
+            <label for="p" class="font-medium text-sm text-gray-600">Prime p:</label>
+            <input id="p" type="number" value="17" class="col-span-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div class="grid grid-cols-3 gap-4 items-center">
+            <label for="q" class="font-medium text-sm text-gray-600">Prime q:</label>
+            <input id="q" type="number" value="19" class="col-span-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div class="grid grid-cols-3 gap-4 items-center">
+            <label for="e" class="font-medium text-sm text-gray-600">Exponent e:</label>
+            <input id="e" type="number" value="7" class="col-span-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">2. Plaintext</h2>
+        <textarea id="plaintext" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" rows="4">Welcome to my RSA Model</textarea>
+        <button onclick="doEncrypt()" class="mt-4 w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+          Encrypt
+        </button>
+      </div>
+
+      <div class="bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">3. Analysis Attacks</h2>
+        <div class="flex flex-col space-y-3">
+          <button onclick="doFactorDecrypt()" class="w-full bg-green-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2">
+            Decrypt (with Factoring)
+          </button>
+          <button onclick="doBruteForce()" class="w-full bg-yellow-500 text-black font-semibold py-2 px-4 rounded-md hover:bg-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2">
+            Brute-force per-Symbol
+          </button>
+          <button onclick="doFreqMatch()" class="w-full bg-purple-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2">
+            Frequency-match Heuristic
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="lg:col-span-2 space-y-6">
+
+      <div class="bg-white p-6 rounded-lg shadow-md">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label for="ciphertext" class="block text-lg font-semibold text-gray-700 mb-2">Ciphertext <span class="text-sm font-normal text-gray-500">(as numbers)</span></label>
+            <textarea id="ciphertext" readonly class="w-full p-2 border border-gray-300 rounded-md bg-gray-50 font-mono text-sm" rows="6"></textarea>
+          </div>
+          <div>
+            <label for="recovered" class="block text-lg font-semibold text-gray-700 mb-2">Recovered Text</label>
+            <textarea id="recovered" readonly class="w-full p-2 border border-gray-300 rounded-md bg-gray-50 font-mono text-sm" rows="6"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-lg shadow-md">
+          <h3 class="text-lg font-semibold text-gray-700 mb-4">Plaintext ASCII Frequency</h3>
+          <div class="chart-box"><canvas id="ptChart"></canvas></div>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow-md">
+          <h3 class="text-lg font-semibold text-gray-700 mb-4">Ciphertext Symbol Frequency</h3>
+          <div class="chart-box"><canvas id="ctChart"></canvas></div>
+        </div>
+      </div>
+      
+      <div class="bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Analysis Log</h2>
+        <pre id="log" class="w-full h-48 p-3 bg-gray-800 text-gray-200 text-xs font-mono rounded-md overflow-y-scroll">Log will appear here...</pre>
+      </div>
+      
+      <div class="bg-white p-6 rounded-lg shadow-md text-sm text-gray-600">
+        <h3 class="text-lg font-semibold text-gray-700 mb-2">Methodology Notes</h3>
+        <ul class="list-disc list-outside pl-5 space-y-1">
+          <li><strong>Factor Decrypt:</strong> Re-derives the private key d by "factoring" n (using the provided p and q).</li>
+          <li><strong>Per-Symbol Brute Force:</strong> Tries every printable ASCII value (32-126) for each ciphertext symbol to find potential matches.</li>
+          <li><strong>Frequency Match:</strong> Maps the most frequent ciphertext symbols to a ranked list of expected plaintext ASCII characters (e.g., space > e > t > a).</li>
+        </ul>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+// --- Math helpers (BigInt) ---
+
+function modPow(base, exp, mod) {
+  let b = BigInt(base), e = BigInt(exp), m = BigInt(mod);
+  b %= m;
+  let r = 1n;
+  while (e > 0n) {
+    if (e & 1n) r = (r * b) % m;
+    b = (b * b) % m;
+    e >>= 1n;
+  }
+  return r;
+}
+
+/**
+ * Calculates modular inverse (d) such that (a * d) % m = 1
+ * Uses Extended Euclidean Algorithm.
+ * Returns -1n if no inverse exists (i.e., gcd(a, m) != 1).
+ */
+function modInv(a, m) {
+  let A = BigInt(a), M = BigInt(m);
+  let m0 = M, x0 = 0n, x1 = 1n;
+  if (M === 1n) return 0n;
+  while (A > 1n) {
+    // Add check for M === 0n to prevent division by zero
+    if (M === 0n) return -1n; // No inverse
+    let q = A / M;
+    let t = M;
+    M = A % M; A = t;
+    t = x0; x0 = x1 - q * x0; x1 = t;
+  }
+  if (x1 < 0n) x1 += m0;
+  return x1;
+}
+
+/**
+ * Calculates the Greatest Common Divisor (GCD) of two BigInts.
+ */
+function gcd(a, b) {
+    let A = BigInt(a), B = BigInt(b);
+    while (B) {
+        [A, B] = [B, A % B];
+    }
+    return A;
+}
+
+// --- Utils ---
+function freqMap(arr) {
+  const m = new Map();
+  for (const x of arr) m.set(x, (m.get(x) || 0) + 1);
+  return m;
+}
+function mapToSortedArray(map) {
+  return Array.from(map.entries()).sort((a,b)=>b[1]-a[1]);
+}
+
+// --- Charting ---
+let ptChart = null, ctChart = null;
+function drawBar(canvasId, labels, values) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  if (canvasId === 'ptChart' && ptChart) ptChart.destroy();
+  if (canvasId === 'ctChart' && ctChart) ctChart.destroy();
+  
+  const chartConfig = {
+    type:'bar',
+    data: { 
+      labels: labels, 
+      datasets: [{ 
+        label:'count', 
+        data: values, 
+        backgroundColor: 'rgba(59, 130, 246, 0.7)', // blue-500 with opacity
+        borderColor: 'rgba(59, 130, 246, 1)',
+        borderWidth: 1 
+      }] 
+    },
+    options: { 
+      responsive: true,
+      maintainAspectRatio:false, 
+      plugins:{legend:{display:false}}, 
+      scales:{
+        y:{
+          beginAtZero:true,
+          ticks: { color: '#6b7280' },
+          grid: { color: '#e5e7eb' }
+        },
+        x: {
+          ticks: { color: '#6b7280' },
+          grid: { display: false }
+        }
+      }
+    }
+  };
+  
+  if (canvasId === 'ptChart') ptChart = new Chart(ctx, chartConfig);
+  else {
+    // Use a different color for the ciphertext chart
+    chartConfig.data.datasets[0].backgroundColor = 'rgba(139, 92, 246, 0.7)'; // purple-500
+    chartConfig.data.datasets[0].borderColor = 'rgba(139, 92, 246, 1)';
+    ctChart = new Chart(ctx, chartConfig);
+  }
+}
+
+// --- Main State ---
+let ciphertextArr = [];
+
+// --- Actions ---
+
+// ENCRYPT per-char ASCII with RSA (m must be < n)
+function doEncrypt() {
+  try {
+    const p = BigInt(document.getElementById('p').value);
+    const q = BigInt(document.getElementById('q').value);
+    const e = BigInt(document.getElementById('e').value);
+    
+    // --- VALIDATION ---
+    if (p === q) throw new Error("p and q must be different primes.");
+    
+    const n = p * q;
+    const phi = (p - 1n) * (q - 1n);
+
+    if (e <= 1n || e >= phi) {
+        throw new Error(`Invalid 'e': Must be between 1 and phi (${phi}).`);
+    }
+    if (gcd(e, phi) !== 1n) {
+        throw new Error(`Invalid 'e': 'e' (${e}) and phi (${phi}) are not coprime. Their GCD is ${gcd(e, phi)}.`);
+    }
+
+    const ptRaw = document.getElementById('plaintext').value.replace(/\r?\n/g,' ');
+    const ascii = Array.from(ptRaw).map(ch => ch.charCodeAt(0));
+    
+    // Check: every m < n
+    for (const m of ascii) {
+      if (BigInt(m) >= n) {
+        throw new Error(`Error: ASCII code ${m} (char ${String.fromCharCode(m)}) >= n (${n}). Choose larger primes.`);
+      }
+    }
+    
+    // --- ENCRYPTION ---
+    ciphertextArr = ascii.map(m => Number(modPow(m, e, n)));
+    document.getElementById('ciphertext').value = ciphertextArr.join(', ');
+    document.getElementById('recovered').value = '';
+    
+    // --- Frequencies & Charts ---
+    const fmPt = freqMap(ascii);
+    const ptLabels = Array.from(fmPt.keys()).sort((a,b)=>a-b);
+    const ptValues = ptLabels.map(k=>fmPt.get(k));
+    // *** FIX HERE: Removed the single quotes from the label string ***
+    drawBar('ptChart', ptLabels.map(x=>`${String.fromCharCode(x)} (${x})`), ptValues);
+
+    const fmCt = freqMap(ciphertextArr);
+    const ctLabels = Array.from(fmCt.keys()).map(String).sort((a,b) => Number(a) - Number(b));
+    const ctValues = ctLabels.map(k=>fmCt.get(Number(k)));
+    drawBar('ctChart', ctLabels, ctValues);
+    
+    log(`Successfully encrypted ${ascii.length} chars. n=${n}, phi=${phi}.`);
+
+  } catch (err) {
+    log(`ERROR: ${err.message}`);
+  }
+}
+
+// Factor-based decrypt (requires p,q or trivial factoring)
+function doFactorDecrypt() {
+  if (!ciphertextArr.length) { log('Encrypt first.'); return; }
+  try {
+    const p = BigInt(document.getElementById('p').value);
+    const q = BigInt(document.getElementById('q').value);
+    const e = BigInt(document.getElementById('e').value);
+    const n = p * q;
+    const phi = (p - 1n) * (q - 1n);
+    
+    const d = modInv(e, phi);
+    if (d === -1n) {
+        throw new Error(`Cannot decrypt: 'e' (${e}) and phi (${phi}) are not coprime. No private key 'd' exists.`);
+    }
+
+    const recoveredNums = ciphertextArr.map(c => Number(modPow(c, d, n)));
+    const recovered = recoveredNums.map(n => String.fromCharCode(n)).join('');
+    document.getElementById('recovered').value = recovered;
+    log(`Factor-decrypt: Found d=${d}. Recovered text: "${recovered}"`);
+  } catch (err) {
+    log(`ERROR: ${err.message}`);
+  }
+}
+
+// Per-symbol brute force: for each ciphertext value, find all printable ASCII m in range [32..126] such that m^e mod n == c
+function doBruteForce() {
+  if (!ciphertextArr.length) { log('Encrypt first.'); return; }
+  const p = Number(document.getElementById('p').value);
+  const q = Number(document.getElementById('q').value);
+  const e = Number(document.getElementById('e').value);
+  const n = p*q;
+  const results = [];
+  log('Starting per-symbol brute-force (ASCII 32-126)...');
+  
+  for (const c of ciphertextArr) {
+    const cand = [];
+    for (let m = 32; m <= 126; m++) {
+      if (Number(modPow(m, e, n)) === c) cand.push(m);
+    }
+    results.push(cand);
+  }
+  // produce a best-effort recovered string: if a position has exactly one candidate, pick it, else '?' 
+  const guess = results.map(arr => arr.length===1 ? String.fromCharCode(arr[0]) : '?').join('');
+  document.getElementById('recovered').value = guess;
+  const short = results.map((r,i)=>`${i+1}:[${r.map(String.fromCharCode).join('')}]`).join(' | ');
+  log(`Brute-force per-symbol candidates: ${short}. Guessed: ${guess}`);
+}
+
+// Frequency-match: rank ciphertext symbols and plaintext ASCII values, map top->top, etc.
+function doFreqMatch() {
+  if (!ciphertextArr.length) { log('Encrypt first.'); return; }
+  
+  // compute ciphertext frequency
+  const fmCt = freqMap(ciphertextArr);
+  const sortedCt = mapToSortedArray(fmCt).map(x=>x[0]); // ciphertext symbols sorted by frequency desc
+
+  // For mapping target plaintext symbols we must create a ranking of ASCII codes we expect:
+  // This is a simple heuristic: space, then lowercase letters by frequency, then fill with rest.
+  const ptCandidates = [];
+  // 1. Add space (most common)
+  ptCandidates.push(32); // ' '
+  // 2. Add lowercase letters in english order
+  const letterOrder = "etaoinshrdlucmwfgypbvkxjqz";
+  for (const L of letterOrder) ptCandidates.push(L.charCodeAt(0));
+  // 3. Fill with remaining printable ASCII if needed
+  for (let m = 33; m <= 126; m++) {
+      if (!ptCandidates.includes(m)) ptCandidates.push(m);
+  }
+
+  // map top-k ciphertext to top-k plaintext candidates
+  const mapping = new Map();
+  for (let i=0;i<sortedCt.length;i++) {
+    const ctSym = sortedCt[i];
+    const ptSym = ptCandidates[i] ?? 63; // fallback to '?' (ASCII 63)
+    mapping.set(ctSym, ptSym);
+  }
+
+  // apply mapping to ciphertext to produce a guessed plaintext
+  const guessed = ciphertextArr.map(c => {
+    const mval = mapping.get(c);
+    return mval ? String.fromCharCode(mval) : '?';
+  }).join('');
+
+  document.getElementById('recovered').value = guessed;
+  // *** FIX HERE: Removed single quotes from the log string ***
+  const mapStr = Array.from(mapping.entries()).slice(0, 5).map(([c, p]) => `${c}→${String.fromCharCode(p)}`).join(', ');
+  log(`Freq-match guessed: ${guessed} (Top maps: ${mapStr}...)`);
+}
+
+// logging helper
+function log(s) {
+  const l = document.getElementById('log');
+  l.textContent = `[${(new Date()).toLocaleTimeString()}] ${s}\n` + l.textContent;
+}
+
+// Clear log on start
+document.getElementById('log').textContent = 'Log will appear here...';
+</script>
+
+</body>
+</html>
